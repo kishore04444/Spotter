@@ -108,10 +108,20 @@ def main() -> None:
         train_test["delivery"] == "Fort Wayne", ["delivery_lat", "delivery_lon"]
     ].iloc[0]
 
-    # market_index / quote_signal are also absent from this file (only the
-    # date varies, per score.py), so hold them at their training medians.
-    median_market_index = train_test["market_index"].median()
-    median_quote_signal = train_test["quote_signal"].median()
+    # market_index / quote_signal are also absent from this file. They are
+    # not static: validation.csv already has real, observed market_index /
+    # quote_signal values for every day of December 2025 (hundreds of other
+    # loads per day), and they show a clear weekly cycle (lower on Sundays,
+    # higher mid-week). Using that actual daily market data -- instead of a
+    # single flat full-year median -- is what lets the December chart show
+    # real movement instead of an artificially flat line.
+    validation["date"] = pd.to_datetime(validation["date"])
+    daily_market = (
+        validation[validation["date"].dt.month == 12]
+        .groupby(validation["date"].dt.date)[["market_index", "quote_signal"]]
+        .mean()
+    )
+    daily_market.index = pd.to_datetime(daily_market.index)
 
     december = pd.read_csv("december-chart-inputs.csv")
     december_feat = december.assign(
@@ -119,8 +129,10 @@ def main() -> None:
         pickup_lon=pickup_coords["pickup_lon"],
         delivery_lat=delivery_coords["delivery_lat"],
         delivery_lon=delivery_coords["delivery_lon"],
-        market_index=median_market_index,
-        quote_signal=median_quote_signal,
+    )
+    december_feat["date"] = pd.to_datetime(december_feat["date"])
+    december_feat = december_feat.merge(
+        daily_market, left_on="date", right_index=True, how="left"
     )
     december_feat = clean(december_feat)
     december["predicted_rate"] = final_model.predict(december_feat[FEATURES])
