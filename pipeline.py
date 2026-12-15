@@ -38,7 +38,10 @@ NUM_FEATURES = [
 FEATURES = CAT_FEATURES + NUM_FEATURES
 
 
-def clean(df: pd.DataFrame) -> pd.DataFrame:
+MEDIANS: dict[str, float] = {}
+
+
+def clean(df: pd.DataFrame, fit: bool = False) -> pd.DataFrame:
     df = df.copy()
     df["date"] = pd.to_datetime(df["date"])
     # Data-quality fix: a small number of weight values are negative
@@ -46,8 +49,13 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     # error, so take the magnitude instead of dropping the rows.
     df["weight"] = df["weight"].abs()
     # Impute missing weight/market_index with the training median.
-    df["weight"] = df["weight"].fillna(df["weight"].median())
-    df["market_index"] = df["market_index"].fillna(df["market_index"].median())
+    # Medians come from the labeled data only (fit=True) and are reused for
+    # validation / December rows, so no file is imputed from its own values.
+    if fit:
+        MEDIANS["weight"] = df["weight"].median()
+        MEDIANS["market_index"] = df["market_index"].median()
+    df["weight"] = df["weight"].fillna(MEDIANS["weight"])
+    df["market_index"] = df["market_index"].fillna(MEDIANS["market_index"])
     df["month"] = df["date"].dt.month
     df["day_of_week"] = df["date"].dt.day_of_week
     df["day_of_year"] = df["date"].dt.day_of_year
@@ -68,7 +76,7 @@ def build_model() -> HistGradientBoostingRegressor:
 
 
 def main() -> None:
-    train_test = clean(pd.read_csv("train-test.csv"))
+    train_test = clean(pd.read_csv("train-test.csv"), fit=True)
 
     # Time-based validation: the real validation/December sets are future
     # months relative to train-test.csv (Jan-Oct 2025), so a random split

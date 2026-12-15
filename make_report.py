@@ -42,9 +42,12 @@ body = (
     "validation.csv already contains real, observed market_index/"
     "quote_signal values for every day of December 2025 (150-220 other "
     "loads per day), so the final pipeline uses the actual daily average "
-    "from that data instead of a guessed constant. That average shows a "
-    "clear weekly cycle (lower on Sundays, higher mid-week), which the "
-    "December chart below now reflects."
+    "from that data instead of a guessed constant. Honest result: the chart "
+    "is still nearly flat (about $899-$901 for the whole month, small bumps "
+    "on Dec 18 and Dec 25). The model's rate for a 360-mile lane is driven "
+    "almost entirely by distance and lane; market_index and quote_signal "
+    "have only a weak effect on predictions, and no strong seasonal or "
+    "day-of-week pattern is learned for this lane."
 )
 pdf.multi_cell(0, 6, body)
 
